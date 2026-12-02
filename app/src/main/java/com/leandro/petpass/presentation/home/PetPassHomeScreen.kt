@@ -18,6 +18,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Notifications
@@ -30,6 +33,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -38,8 +43,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,6 +82,7 @@ fun PetPassHomeScreen(
     val scope = rememberCoroutineScope()
     var showShareDialog by remember { mutableStateOf(false) }
     var reminderToComplete by remember { mutableStateOf<HealthReminderUiModel?>(null) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     if (showShareDialog && currentPet != null) {
         val pet = currentPet.rgData
@@ -188,6 +196,30 @@ fun PetPassHomeScreen(
                     actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )
+        },
+        bottomBar = {
+            if (currentPet != null) {
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                        label = { Text("Início") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        icon = { Icon(Icons.Default.MedicalServices, contentDescription = null) },
+                        label = { Text("Saúde") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        icon = { Icon(Icons.Default.AutoStories, contentDescription = null) },
+                        label = { Text("Momentos") }
+                    )
+                }
+            }
         }
     ) { innerPadding ->
         if (currentPet == null) {
@@ -201,168 +233,170 @@ fun PetPassHomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.primary)
+                    .background(MaterialTheme.colorScheme.background)
                     .padding(innerPadding)
             ) {
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "Prazer em conhecê-lo!",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = "Bem-vindo ao PetPass",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "A carteirinha digital e o prontuário completo do seu melhor amigo.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.9f)
-                        )
-                    }
-                }
-
+                PetSelectorRow(
+                    pets = pets.map { it.rgData },
+                    selectedIndex = selectedPetIndex,
+                    onSelectPet = onSelectPet,
+                    onAddPetClick = onAddPetClick,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
                 LazyColumn(
-                    modifier = Modifier.background(MaterialTheme.colorScheme.background),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
-
-                    // 1. Seletor Horizontal de Pets
-                    item {
-                        PetSelectorRow(
-                            pets = pets.map { it.rgData },
-                            selectedIndex = selectedPetIndex,
-                            onSelectPet = onSelectPet,
-                            onAddPetClick = onAddPetClick
-                        )
-                    }
-
-                    // 2. Card Interativo do RG + Ações Diretas (Grande Destaque do App)
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            PetRgInteractiveCard(pet = currentPet.rgData)
-
-                            TextButton(
-                                onClick = { onPetDetailsClick(currentPet.rgData.id) },
-                                modifier = Modifier.align(Alignment.End)
-                            ) {
-                                Text("Ver detalhes do pet")
-                            }
-
-                            // Alerta Médico (exibido apenas se o pet tiver restrição)
-                            currentPet.medicalAlert?.let { alert ->
-                                MedicalAlertBanner(alertText = alert)
-                            }
-
-                            // Botões Compartilhar / Editar RG
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Button(
-                                    onClick = {
-                                        onShareRgClick(currentPet.rgData)
-                                        showShareDialog = true
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.buttonColors(
+                    when (selectedTab) {
+                        0 -> {
+                            item {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(
                                         containerColor = MaterialTheme.colorScheme.primary
                                     ),
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(20.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Share,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Compartilhar RG")
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Que bom ter vocês por aqui!",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = Color.White.copy(alpha = 0.9f)
+                                        )
+                                        Text(
+                                            text = "Um espaço especial para ${currentPet.rgData.name}",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
-
-                                OutlinedButton(
-                                    onClick = { onEditPetClick(currentPet.rgData.id) },
-                                    shape = RoundedCornerShape(12.dp)
+                            }
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "Carteirinha do pet",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    PetRgInteractiveCard(pet = currentPet.rgData)
+                                    TextButton(
+                                        onClick = { onPetDetailsClick(currentPet.rgData.id) },
+                                        modifier = Modifier.align(Alignment.End)
+                                    ) {
+                                        Text("Ver detalhes do pet")
+                                    }
+                                }
+                            }
+                            item {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Edit,
-                                        contentDescription = "Editar Dados",
-                                        modifier = Modifier.size(18.dp)
+                                    Button(
+                                        onClick = {
+                                            onShareRgClick(currentPet.rgData)
+                                            showShareDialog = true
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary
+                                        ),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Share,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Compartilhar RG")
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onEditPetClick(currentPet.rgData.id) },
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = "Editar dados",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        1 -> {
+                            item {
+                                currentPet.medicalAlert?.let { alert ->
+                                    MedicalAlertBanner(alertText = alert)
+                                }
+                            }
+                            item {
+                                HealthSummarySection(
+                                    weightKg = currentPet.currentWeightKg,
+                                    lastVetVisit = currentPet.lastVetVisit,
+                                    onWeightClick = { onNavigateToWeight(currentPet.rgData.id) },
+                                    onVaccinesClick = { onNavigateToVaccines(currentPet.rgData.id) },
+                                    onExamsClick = { onNavigateToExams(currentPet.rgData.id) }
+                                )
+                            }
+                            item {
+                                Text(
+                                    text = "Próximos cuidados",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+                            if (currentPet.upcomingReminders.isEmpty()) {
+                                item {
+                                    Text(
+                                        text = "Tudo em dia! Nenhum exame, vacina ou cuidado pendente.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            } else {
+                                items(
+                                    items = currentPet.upcomingReminders,
+                                    key = { it.id }
+                                ) { reminder ->
+                                    HealthReminderCard(
+                                        reminder = reminder,
+                                        onCompleteClick = { reminderToComplete = reminder }
                                     )
                                 }
                             }
                         }
-                    }
-
-                    // 3. Resumo Rápido de Saúde (Peso e Última Consulta)
-                    item {
-                        HealthSummarySection(
-                            weightKg = currentPet.currentWeightKg,
-                            lastVetVisit = currentPet.lastVetVisit,
-                            onWeightClick = { onNavigateToWeight(currentPet.rgData.id) },
-                            onVaccinesClick = { onNavigateToVaccines(currentPet.rgData.id) },
-                            onExamsClick = { onNavigateToExams(currentPet.rgData.id) }
-                        )
-                    }
-
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = "Momentos",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            PetJournalShortcut(
-                                onClick = { onNavigateToJournal(currentPet.rgData.id) }
-                            )
+                        else -> {
+                            item {
+                                Text(
+                                    text = "Momentos de ${currentPet.rgData.name}",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            item {
+                                Text(
+                                    text = "Guarde fotos e lembranças especiais: o primeiro dia em casa, aniversários, viagens e muito mais.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            item {
+                                PetJournalShortcut(
+                                    onClick = { onNavigateToJournal(currentPet.rgData.id) }
+                                )
+                            }
                         }
                     }
 
-                    // 4. Próximos Lembretes (Vacinas / Vermífugos)
-                    item {
-                        Text(
-                            text = "Próximos Cuidados",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-
-                    if (currentPet.upcomingReminders.isEmpty()) {
-                        item {
-                            Text(
-                                text = "Tudo em dia! Nenhum exame, vacina ou cuidado pendente.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else {
-                        items(
-                            items = currentPet.upcomingReminders,
-                            key = { it.id }
-                        ) { reminder ->
-                            HealthReminderCard(
-                                reminder = reminder,
-                                onCompleteClick = { reminderToComplete = reminder }
-                            )
-                        }
-                    }
-
-                    // 5. Versão do App (discreta)
                     item {
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier
@@ -378,8 +412,6 @@ fun PetPassHomeScreen(
                         }
                     }
                 }
-                // 0. Cabeçalho de Boas-Vindas (Inspiração Petnow)
-
             }
         }
     }

@@ -53,9 +53,11 @@ fun PetSelectorRow(
     pets: List<PetRgUiModel>,
     selectedIndex: Int,
     onSelectPet: (Int) -> Unit,
-    onAddPetClick: () -> Unit
+    onAddPetClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     LazyRow(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
