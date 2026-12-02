@@ -8,14 +8,16 @@ import com.leandro.petpass.data.local.dao.PetDao
 import com.leandro.petpass.data.local.dao.ExamDao
 import com.leandro.petpass.data.local.dao.VaccineDao
 import com.leandro.petpass.data.local.dao.WeightDao
+import com.leandro.petpass.data.local.dao.JournalDao
 import com.leandro.petpass.data.local.entity.ExamEntity
 import com.leandro.petpass.data.local.entity.PetEntity
 import com.leandro.petpass.data.local.entity.VaccineEntity
 import com.leandro.petpass.data.local.entity.WeightEntity
+import com.leandro.petpass.data.local.entity.JournalEntity
 
 @Database(
-    entities = [PetEntity::class, VaccineEntity::class, WeightEntity::class, ExamEntity::class],
-    version = 7,
+    entities = [PetEntity::class, VaccineEntity::class, WeightEntity::class, ExamEntity::class, JournalEntity::class],
+    version = 8,
     exportSchema = false
 )
 abstract class PetPassDatabase : RoomDatabase() {
@@ -23,6 +25,7 @@ abstract class PetPassDatabase : RoomDatabase() {
     abstract fun examDao(): ExamDao
     abstract fun vaccineDao(): VaccineDao
     abstract fun weightDao(): WeightDao
+    abstract fun journalDao(): JournalDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -106,6 +109,27 @@ abstract class PetPassDatabase : RoomDatabase() {
                 db.execSQL(
                     "ALTER TABLE exams ADD COLUMN reminderDismissed INTEGER NOT NULL DEFAULT 0"
                 )
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS journal_entries (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        petId TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        description TEXT,
+                        category TEXT NOT NULL,
+                        date TEXT NOT NULL,
+                        photoUrl TEXT,
+                        createdAt INTEGER NOT NULL,
+                        FOREIGN KEY(petId) REFERENCES pets(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_journal_entries_petId ON journal_entries(petId)")
             }
         }
     }

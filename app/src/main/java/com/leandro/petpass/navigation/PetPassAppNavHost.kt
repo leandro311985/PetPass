@@ -32,6 +32,8 @@ import com.leandro.petpass.presentation.exams.ExamsScreen
 import com.leandro.petpass.presentation.home.toHomeUiModel
 import com.leandro.petpass.presentation.home.PetPassHomeScreen
 import com.leandro.petpass.presentation.petdetails.PetDetailsScreen
+import com.leandro.petpass.presentation.journal.JournalScreen
+import com.leandro.petpass.presentation.journal.JournalViewModel
 import com.leandro.petpass.presentation.vaccines.VaccineViewModel
 import com.leandro.petpass.presentation.vaccines.VaccinesScreen
 import com.leandro.petpass.presentation.weight.WeightScreen
@@ -116,6 +118,9 @@ fun PetPassAppNavHost(
                     },
                     onNavigateToExams = { petId ->
                         navController.navigate("exams/$petId")
+                    },
+                    onNavigateToJournal = { petId ->
+                        navController.navigate("journal/$petId")
                     },
                     onCompleteReminder = { reminderId ->
                         scope.launch {
@@ -267,6 +272,30 @@ fun PetPassAppNavHost(
                 petName = petName,
                 state = state,
                 onEvent = examViewModel::onEvent,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable("journal/{petId}") { backStackEntry ->
+            val petId = backStackEntry.arguments?.getString("petId") ?: ""
+            val journalViewModel: JournalViewModel = viewModel(
+                key = "journal-$petId",
+                factory = remember(container, petId) {
+                    JournalViewModel.Factory(
+                        petId = petId,
+                        observeJournalEntries = container.observeJournalEntriesUseCase,
+                        saveJournalEntry = container.saveJournalEntryUseCase,
+                        deleteJournalEntry = container.deleteJournalEntryUseCase
+                    )
+                }
+            )
+            val state by journalViewModel.uiState.collectAsState()
+            val petName = pets?.firstOrNull { it.id == petId }?.name ?: "Pet"
+
+            JournalScreen(
+                petName = petName,
+                state = state,
+                onEvent = journalViewModel::onEvent,
                 onBack = { navController.popBackStack() }
             )
         }

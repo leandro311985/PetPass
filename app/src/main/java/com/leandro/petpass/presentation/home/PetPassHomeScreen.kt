@@ -67,6 +67,7 @@ fun PetPassHomeScreen(
     onNavigateToVaccines: (String) -> Unit,
     onNavigateToWeight: (String) -> Unit,
     onNavigateToExams: (String) -> Unit,
+    onNavigateToJournal: (String) -> Unit = {},
     onCompleteReminder: (String) -> Unit
 ) {
     val currentPet = pets.getOrNull(selectedPetIndex)
@@ -315,6 +316,20 @@ fun PetPassHomeScreen(
                             onVaccinesClick = { onNavigateToVaccines(currentPet.rgData.id) },
                             onExamsClick = { onNavigateToExams(currentPet.rgData.id) }
                         )
+                    }
+
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = "Momentos",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            PetJournalShortcut(
+                                onClick = { onNavigateToJournal(currentPet.rgData.id) }
+                            )
+                        }
                     }
 
                     // 4. Próximos Lembretes (Vacinas / Vermífugos)

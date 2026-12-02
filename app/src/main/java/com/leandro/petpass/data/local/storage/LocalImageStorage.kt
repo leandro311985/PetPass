@@ -29,10 +29,11 @@ class LocalImageStorage(context: Context) {
         return destination.absolutePath
     }
 
-    fun deleteImage(path: String) {
+    fun deleteImage(path: String): Boolean {
         val image = File(path)
         if (image.parentFile?.canonicalFile == imageDirectory.canonicalFile) {
-            image.delete()
+            return !image.exists() || image.delete()
         }
+        return false
     }
 }

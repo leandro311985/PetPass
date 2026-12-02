@@ -1,31 +1,46 @@
 package com.leandro.petpass.presentation.rgCard
 
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
@@ -33,6 +48,8 @@ import coil.request.ImageRequest
 import com.leandro.petpass.util.CardShareUtils
 import com.leandro.petpass.util.rememberQrCodeBitmap
 import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.sin
 
 
 @Composable
@@ -136,37 +153,199 @@ fun PetRgInteractiveCard(
     modifier: Modifier = Modifier
 ) {
     var isFlipped by remember { mutableStateOf(false) }
+    var touchOffset by remember { mutableStateOf(Offset.Zero) }
+    var isPressed by remember { mutableStateOf(false) }
+    var cardSize by remember { mutableStateOf(IntSize.Zero) }
 
-    val rotation by animateFloatAsState(
+    val haptic = LocalHapticFeedback.current
+
+    val flipRotation by animateFloatAsState(
         targetValue = if (isFlipped) 180f else 0f,
-        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        animationSpec = spring(
+            dampingRatio = 0.75f,
+            stiffness = Spring.StiffnessLow
+        ),
         label = "rg_flip_animation"
+    )
+
+    val maxTiltAngle = 10f
+    val targetTiltX = if (isPressed && cardSize.height > 0) {
+        -((touchOffset.y - cardSize.height / 2f) / (cardSize.height / 2f)).coerceIn(-1f, 1f) * maxTiltAngle
+    } else 0f
+
+    val targetTiltY = if (isPressed && cardSize.width > 0) {
+        ((touchOffset.x - cardSize.width / 2f) / (cardSize.width / 2f)).coerceIn(-1f, 1f) * maxTiltAngle
+    } else 0f
+
+    val tiltX by animateFloatAsState(
+        targetValue = targetTiltX,
+        animationSpec = spring(stiffness = Spring.StiffnessLow, dampingRatio = Spring.DampingRatioLowBouncy),
+        label = "rg_tilt_x"
+    )
+
+    val tiltY by animateFloatAsState(
+        targetValue = targetTiltY,
+        animationSpec = spring(stiffness = Spring.StiffnessLow, dampingRatio = Spring.DampingRatioLowBouncy),
+        label = "rg_tilt_y"
+    )
+
+    val elevation by animateFloatAsState(
+        targetValue = if (isPressed) 16f else 8f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "rg_elevation"
     )
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1.586f) // Proporção padrão de cartão de identidade
+            .aspectRatio(1.586f)
+            .onGloballyPositioned { coordinates ->
+                cardSize = coordinates.size
+            }
             .graphicsLayer {
-                rotationY = rotation
-                cameraDistance = 12f * density // Evita distorção exagerada na rotação 3D
+                rotationX = tiltX
+                rotationY = flipRotation + tiltY
+                cameraDistance = 16f * density
+                shadowElevation = elevation.dp.toPx()
             }
-            .clickable { isFlipped = !isFlipped },
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { offset ->
+                        isPressed = true
+                        touchOffset = offset
+                        tryAwaitRelease()
+                        isPressed = false
+                    },
+                    onTap = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        isFlipped = !isFlipped
+                    }
+                )
+            },
         shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
-        if (rotation <= 90f) {
-            PetRgFront(pet = pet)
-        } else {
-            // Desvira o conteúdo do verso para não ficar espelhado
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { rotationY = 180f }
-            ) {
-                PetRgBack(pet = pet)
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (flipRotation <= 90f) {
+                PetRgFront(pet = pet)
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { rotationY = 180f }
+                ) {
+                    PetRgBack(pet = pet)
+                }
             }
+
+            HolographicOverlay(
+                tiltX = tiltX,
+                tiltY = tiltY,
+                rotationY = flipRotation
+            )
         }
+    }
+}
+
+@Composable
+private fun HolographicOverlay(
+    modifier: Modifier = Modifier,
+    tiltX: Float,
+    tiltY: Float,
+    rotationY: Float
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "holographic_shimmer")
+    val shimmerPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1200f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmer_phase"
+    )
+
+    val angleRad = Math.toRadians((45.0 + tiltY * 2.0 + tiltX * 2.0 + rotationY * 0.5)).toFloat()
+    val startX = (shimmerPhase + tiltY * 20f) % 900f - 450f
+    val startY = (shimmerPhase - tiltX * 20f) % 900f - 450f
+
+    val iridescentColors = listOf(
+        Color.Transparent,
+        Color(0x18FF9AA2),
+        Color(0x28FFDAC1),
+        Color(0x35E2F0CB),
+        Color(0x38B5EAD7),
+        Color(0x35C7CEEA),
+        Color(0x25FFB7B2),
+        Color.Transparent
+    )
+
+    val holographicBrush = Brush.linearGradient(
+        colors = iridescentColors,
+        start = Offset(startX, startY),
+        end = Offset(startX + 400f * cos(angleRad), startY + 400f * sin(angleRad)),
+        tileMode = TileMode.Mirror
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(holographicBrush)
+    )
+}
+
+@Composable
+private fun SecurityWatermarkPattern(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val lineColor = Color(0xFF004D40).copy(alpha = 0.04f)
+        val strokeWidth = 1.dp.toPx()
+        val spacing = 16.dp.toPx()
+
+        for (i in -10..20) {
+            val startX = i * spacing
+            drawLine(
+                color = lineColor,
+                start = Offset(startX, 0f),
+                end = Offset(startX + size.height, size.height),
+                strokeWidth = strokeWidth
+            )
+        }
+    }
+}
+
+@Composable
+private fun SecuritySealBadge(modifier: Modifier = Modifier) {
+    val metallicGradient = Brush.linearGradient(
+        colors = listOf(
+            Color(0xFFFFD700),
+            Color(0xFFFFF8DC),
+            Color(0xFFDAA520),
+            Color(0xFFFFF0F5)
+        )
+    )
+
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(metallicGradient)
+            .border(1.dp, Color(0xFFB8860B), RoundedCornerShape(12.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.Verified,
+            contentDescription = "Selo de Autenticidade",
+            tint = Color(0xFF5C3A00),
+            modifier = Modifier.size(8.dp)
+        )
+        Spacer(modifier = Modifier.width(3.dp))
+        Text(
+            text = "OFICIAL",
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Black,
+            color = Color(0xFF5C3A00),
+            letterSpacing = 0.5.sp
+        )
     }
 }
 
@@ -180,106 +359,108 @@ private fun PetRgFront(pet: PetRgUiModel) {
         com.leandro.petpass.util.PetAgeUtils.calculateAgeAndLifeStage(pet.birthDate)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(bgGradient)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        // Cabeçalho do RG
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    Box(modifier = Modifier.fillMaxSize()) {
+        SecurityWatermarkPattern()
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bgGradient)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Pets,
-                    contentDescription = null,
-                    tint = Color(0xFF00695C),
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Pets,
+                        contentDescription = null,
+                        tint = Color(0xFF00695C),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "REGISTRO GERAL ANIMAL",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF004D40)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    SecuritySealBadge()
+                }
                 Text(
-                    text = "REGISTRO GERAL ANIMAL",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF004D40)
+                    text = "Toque para virar ↻",
+                    fontSize = 8.sp,
+                    color = Color(0xFF00695C)
                 )
             }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White)
+                        .border(2.dp, Color(0xFF00796B), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!pet.photoUrl.isNullOrBlank()) {
+                        SubcomposeAsyncImage(
+                            model = ImageRequest.Builder(LocalContext.current)
+                                .data(pet.photoUrl)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = "Foto de ${pet.name}",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                            loading = {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    color = Color(0xFF00796B),
+                                    strokeWidth = 2.dp
+                                )
+                            },
+                            error = {
+                                PhotoPlaceholderIcon()
+                            }
+                        )
+                    } else {
+                        PhotoPlaceholderIcon()
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    RgField(label = "NOME", value = pet.name.uppercase())
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        RgField(label = "ESPÉCIE", value = pet.species)
+                        RgField(label = "SEXO", value = pet.gender)
+                    }
+                    Spacer(modifier = Modifier.width(2.dp))
+                    RgField(label = "RAÇA", value = pet.breed)
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        RgField(label = "IDADE", value = ageText)
+                        RgField(label = "FASE", value = lifeStage)
+                    }
+                }
+            }
+
             Text(
-                text = "Toque para virar ↻",
-                fontSize = 10.sp,
-                color = Color(0xFF00695C)
+                text = "VÁLIDO EM TODO TERRITÓRIO NACIONAL • ID #${pet.id.take(6).uppercase()}",
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFF004D40).copy(alpha = 0.7f)
             )
         }
-
-        // Corpo: Foto (Coil) + Dados Principais
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Foto do Pet via Coil com corte arredondado e fallback
-            Box(
-                modifier = Modifier
-                    .size(84.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White)
-                    .border(2.dp, Color(0xFF00796B), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!pet.photoUrl.isNullOrBlank()) {
-                    SubcomposeAsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(pet.photoUrl)
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = "Foto de ${pet.name}",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                        loading = {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                color = Color(0xFF00796B),
-                                strokeWidth = 2.dp
-                            )
-                        },
-                        error = {
-                            PhotoPlaceholderIcon()
-                        }
-                    )
-                } else {
-                    PhotoPlaceholderIcon()
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                RgField(label = "NOME", value = pet.name.uppercase())
-                Spacer(modifier = Modifier.width(2.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    RgField(label = "ESPÉCIE", value = pet.species)
-                    RgField(label = "SEXO", value = pet.gender)
-                }
-                Spacer(modifier = Modifier.width(2.dp))
-                RgField(label = "RAÇA", value = pet.breed)
-                Spacer(modifier = Modifier.width(2.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    RgField(label = "IDADE", value = ageText)
-                    RgField(label = "FASE", value = lifeStage)
-                }
-            }
-        }
-
-        // Rodapé decorativo
-        Text(
-            text = "VÁLIDO EM TODO TERRITÓRIO NACIONAL • ID #${pet.id.take(6).uppercase()}",
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Medium,
-            color = Color(0xFF004D40).copy(alpha = 0.7f)
-        )
     }
 }
 
@@ -302,73 +483,75 @@ private fun PetRgBack(pet: PetRgUiModel) {
     val targetUrl = pet.qrCodeUrl ?: "https://petpass.app/pet/${pet.id}"
     val qrCodeBitmap = rememberQrCodeBitmap(content = targetUrl, width = 512, height = 512)
 
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(bgGradient)
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Informações de Filiação e Microchip
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "DADOS DO TUTOR & EMERGÊNCIA",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF004D40)
-            )
+    Box(modifier = Modifier.fillMaxSize()) {
+        SecurityWatermarkPattern()
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                RgField(label = "TUTOR RESPONSÁVEL", value = pet.ownerName)
-                RgField(label = "CONTATO DE EMERGÊNCIA", value = pet.emergencyPhone)
-                RgField(
-                    label = "RGA (REGISTRO GERAL)",
-                    value = pet.rga.ifBlank { "NÃO INFORMADO" }
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bgGradient)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "DADOS DO TUTOR & EMERGÊNCIA",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF004D40)
                 )
-                RgField(
-                    label = "MICROCHIP",
-                    value = pet.microchip.ifBlank { "NÃO POSSUI" }
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    RgField(label = "TUTOR RESPONSÁVEL", value = pet.ownerName)
+                    RgField(label = "CONTATO DE EMERGÊNCIA", value = pet.emergencyPhone)
+                    RgField(
+                        label = "RGA (REGISTRO GERAL)",
+                        value = pet.rga.ifBlank { "NÃO INFORMADO" }
+                    )
+                    RgField(
+                        label = "MICROCHIP",
+                        value = pet.microchip.ifBlank { "NÃO POSSUI" }
+                    )
+                }
+
+                Text(
+                    text = "Escaneie o QR Code ao lado para ver alergias e vacinas.",
+                    fontSize = 9.sp,
+                    color = Color(0xFF004D40)
                 )
             }
 
-            Text(
-                text = "Escaneie o QR Code ao lado para ver alergias e vacinas.",
-                fontSize = 9.sp,
-                color = Color(0xFF004D40)
-            )
-        }
+            Spacer(modifier = Modifier.width(12.dp))
 
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // Área do QR Code (ZXing Bitmap real)
-        Box(
-            modifier = Modifier
-                .size(96.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White)
-                .padding(8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            if (qrCodeBitmap != null) {
-                Image(
-                    bitmap = qrCodeBitmap.asImageBitmap(),
-                    contentDescription = "QR Code de Emergência",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.QrCode2,
-                    contentDescription = "QR Code de Emergência",
-                    tint = Color.Black,
-                    modifier = Modifier.fillMaxSize()
-                )
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White)
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (qrCodeBitmap != null) {
+                    Image(
+                        bitmap = qrCodeBitmap.asImageBitmap(),
+                        contentDescription = "QR Code de Emergência",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.QrCode2,
+                        contentDescription = "QR Code de Emergência",
+                        tint = Color.Black,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }

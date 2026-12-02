@@ -21,6 +21,11 @@ import com.leandro.petpass.domain.usecase.SaveExamUseCase
 import com.leandro.petpass.domain.usecase.SaveVaccineUseCase
 import com.leandro.petpass.domain.usecase.SaveWeightRecordUseCase
 
+import com.leandro.petpass.data.repository.JournalRepositoryImpl
+import com.leandro.petpass.domain.usecase.ObserveJournalEntriesUseCase
+import com.leandro.petpass.domain.usecase.SaveJournalEntryUseCase
+import com.leandro.petpass.domain.usecase.DeleteJournalEntryUseCase
+
 class PetPassContainer(context: Context) {
     private val database = Room.databaseBuilder(
         context.applicationContext,
@@ -32,7 +37,8 @@ class PetPassContainer(context: Context) {
         PetPassDatabase.MIGRATION_3_4,
         PetPassDatabase.MIGRATION_4_5,
         PetPassDatabase.MIGRATION_5_6,
-        PetPassDatabase.MIGRATION_6_7
+        PetPassDatabase.MIGRATION_6_7,
+        PetPassDatabase.MIGRATION_7_8
     ).build()
 
     private val petRepository = PetRepositoryImpl(
@@ -55,6 +61,14 @@ class PetPassContainer(context: Context) {
     val observeAllExamsUseCase = ObserveAllExamsUseCase(examRepository)
     val observeLatestExamDatesUseCase = ObserveLatestExamDatesUseCase(examRepository)
     val saveExamUseCase = SaveExamUseCase(examRepository)
+
+    private val journalRepository = JournalRepositoryImpl(
+        journalDao = database.journalDao(),
+        imageStorage = LocalImageStorage(context)
+    )
+    val observeJournalEntriesUseCase = ObserveJournalEntriesUseCase(journalRepository)
+    val saveJournalEntryUseCase = SaveJournalEntryUseCase(journalRepository)
+    val deleteJournalEntryUseCase = DeleteJournalEntryUseCase(journalRepository)
 
     suspend fun vaccineRepositoryClearNextDueDate(vaccineId: String) {
         vaccineRepository.clearNextDueDate(vaccineId)
