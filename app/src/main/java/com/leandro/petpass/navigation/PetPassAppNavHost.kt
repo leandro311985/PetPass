@@ -1,7 +1,9 @@
 package com.leandro.petpass.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -13,7 +15,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -25,6 +31,7 @@ import com.leandro.petpass.presentation.exams.ExamViewModel
 import com.leandro.petpass.presentation.exams.ExamsScreen
 import com.leandro.petpass.presentation.home.toHomeUiModel
 import com.leandro.petpass.presentation.home.PetPassHomeScreen
+import com.leandro.petpass.presentation.petdetails.PetDetailsScreen
 import com.leandro.petpass.presentation.vaccines.VaccineViewModel
 import com.leandro.petpass.presentation.vaccines.VaccinesScreen
 import com.leandro.petpass.presentation.weight.WeightScreen
@@ -94,6 +101,9 @@ fun PetPassAppNavHost(
                     selectedPetIndex = selectedPetIndex,
                     onSelectPet = { newIndex -> selectedPetIndex = newIndex },
                     onAddPetClick = { navController.navigate("add_pet") },
+                    onPetDetailsClick = { petId ->
+                        navController.navigate("pet_details/$petId")
+                    },
                     onShareRgClick = {},
                     onEditPetClick = { petId ->
                         navController.navigate("edit_pet/$petId")
@@ -122,6 +132,36 @@ fun PetPassAppNavHost(
                         }
                     }
                 )
+            }
+        }
+
+        composable("pet_details/{petId}") { backStackEntry ->
+            val petId = backStackEntry.arguments?.getString("petId")
+            val pet = pets?.firstOrNull { it.id == petId }
+            if (pet != null) {
+                PetDetailsScreen(
+                    pet = pet.toHomeUiModel().rgData,
+                    onBack = { navController.popBackStack() },
+                    onEditPet = { navController.navigate("edit_pet/${pet.id}") }
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "Não foi possível encontrar este pet.",
+                            fontWeight = FontWeight.Medium
+                        )
+                        TextButton(
+                            onClick = { navController.popBackStack() },
+                            modifier = Modifier.padding(top = 8.dp)
+                        ) {
+                            Text("Voltar")
+                        }
+                    }
+                }
             }
         }
 

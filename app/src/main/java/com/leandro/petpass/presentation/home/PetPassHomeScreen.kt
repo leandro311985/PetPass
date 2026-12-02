@@ -1,6 +1,9 @@
 package com.leandro.petpass.presentation.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.tooling.preview.Preview
+import com.leandro.petpass.ui.theme.PetPassTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +24,8 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +61,7 @@ fun PetPassHomeScreen(
     selectedPetIndex: Int,
     onSelectPet: (Int) -> Unit,
     onAddPetClick: () -> Unit,
+    onPetDetailsClick: (String) -> Unit,
     onShareRgClick: (PetRgUiModel) -> Unit,
     onEditPetClick: (String) -> Unit,
     onNavigateToVaccines: (String) -> Unit,
@@ -154,25 +161,31 @@ fun PetPassHomeScreen(
                         Icon(
                             imageVector = Icons.Default.Pets,
                             contentDescription = null,
-                            tint = Color(0xFF00695C),
+                            tint = Color.White,
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "PetPass",
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF004D40)
+                            color = Color.White
                         )
                     }
                 },
                 actions = {
-                    IconButton(onClick = { /* Abrir central de notificações */ }) {
+                    IconButton(onClick = { /* Notificações */ }) {
                         Icon(
                             imageVector = Icons.Outlined.Notifications,
-                            contentDescription = "Notificações"
-                        )
+                            contentDescription = "Notificações",
+                            tint = Color.White
+                            )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             )
         }
     ) { innerPadding ->
@@ -184,113 +197,231 @@ fun PetPassHomeScreen(
                 onAddPetClick = onAddPetClick
             )
         } else {
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .padding(innerPadding)
             ) {
-                // 1. Seletor Horizontal de Pets
-                item {
-                    PetSelectorRow(
-                        pets = pets.map { it.rgData },
-                        selectedIndex = selectedPetIndex,
-                        onSelectPet = onSelectPet,
-                        onAddPetClick = onAddPetClick
-                    )
-                }
 
-                // 2. Card Interativo do RG + Ações Diretas
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PetRgInteractiveCard(pet = currentPet.rgData)
-
-                        // Alerta Médico (exibido apenas se o pet tiver restrição)
-                        currentPet.medicalAlert?.let { alert ->
-                            MedicalAlertBanner(alertText = alert)
-                        }
-
-                        // Botões Compartilhar / Editar RG
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    onShareRgClick(currentPet.rgData)
-                                    showShareDialog = true
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF00695C)
-                                ),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Share,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Compartilhar RG")
-                            }
-
-                            OutlinedButton(
-                                onClick = { onEditPetClick(currentPet.rgData.id) },
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "Editar Dados",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Prazer em conhecê-lo!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = "Bem-vindo ao PetPass",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "A carteirinha digital e o prontuário completo do seu melhor amigo.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.9f)
+                        )
                     }
                 }
 
-                // 3. Resumo Rápido de Saúde (Peso e Última Consulta)
-                item {
-                    HealthSummarySection(
-                        weightKg = currentPet.currentWeightKg,
-                        lastVetVisit = currentPet.lastVetVisit,
-                        onWeightClick = { onNavigateToWeight(currentPet.rgData.id) },
-                        onVaccinesClick = { onNavigateToVaccines(currentPet.rgData.id) },
-                        onExamsClick = { onNavigateToExams(currentPet.rgData.id) }
-                    )
-                }
+                LazyColumn(
+                    modifier = Modifier.background(MaterialTheme.colorScheme.background),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
 
-                // 4. Próximos Lembretes (Vacinas / Vermífugos)
-                item {
-                    Text(
-                        text = "Próximos Cuidados",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF00251A)
-                    )
-                }
+                    // 1. Seletor Horizontal de Pets
+                    item {
+                        PetSelectorRow(
+                            pets = pets.map { it.rgData },
+                            selectedIndex = selectedPetIndex,
+                            onSelectPet = onSelectPet,
+                            onAddPetClick = onAddPetClick
+                        )
+                    }
 
-                if (currentPet.upcomingReminders.isEmpty()) {
+                    // 2. Card Interativo do RG + Ações Diretas (Grande Destaque do App)
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            PetRgInteractiveCard(pet = currentPet.rgData)
+
+                            TextButton(
+                                onClick = { onPetDetailsClick(currentPet.rgData.id) },
+                                modifier = Modifier.align(Alignment.End)
+                            ) {
+                                Text("Ver detalhes do pet")
+                            }
+
+                            // Alerta Médico (exibido apenas se o pet tiver restrição)
+                            currentPet.medicalAlert?.let { alert ->
+                                MedicalAlertBanner(alertText = alert)
+                            }
+
+                            // Botões Compartilhar / Editar RG
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        onShareRgClick(currentPet.rgData)
+                                        showShareDialog = true
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary
+                                    ),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Share,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Compartilhar RG")
+                                }
+
+                                OutlinedButton(
+                                    onClick = { onEditPetClick(currentPet.rgData.id) },
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Editar Dados",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Resumo Rápido de Saúde (Peso e Última Consulta)
+                    item {
+                        HealthSummarySection(
+                            weightKg = currentPet.currentWeightKg,
+                            lastVetVisit = currentPet.lastVetVisit,
+                            onWeightClick = { onNavigateToWeight(currentPet.rgData.id) },
+                            onVaccinesClick = { onNavigateToVaccines(currentPet.rgData.id) },
+                            onExamsClick = { onNavigateToExams(currentPet.rgData.id) }
+                        )
+                    }
+
+                    // 4. Próximos Lembretes (Vacinas / Vermífugos)
                     item {
                         Text(
-                            text = "Tudo em dia! Nenhum exame, vacina ou cuidado pendente.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Próximos Cuidados",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                     }
-                } else {
-                    items(
-                        items = currentPet.upcomingReminders,
-                        key = { it.id }
-                    ) { reminder ->
-                        HealthReminderCard(
-                            reminder = reminder,
-                            onCompleteClick = { reminderToComplete = reminder }
-                        )
+
+                    if (currentPet.upcomingReminders.isEmpty()) {
+                        item {
+                            Text(
+                                text = "Tudo em dia! Nenhum exame, vacina ou cuidado pendente.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        items(
+                            items = currentPet.upcomingReminders,
+                            key = { it.id }
+                        ) { reminder ->
+                            HealthReminderCard(
+                                reminder = reminder,
+                                onCompleteClick = { reminderToComplete = reminder }
+                            )
+                        }
+                    }
+
+                    // 5. Versão do App (discreta)
+                    item {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "PetPass • v1.0.3",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
+                        }
                     }
                 }
+                // 0. Cabeçalho de Boas-Vindas (Inspiração Petnow)
+
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun PetPassHomeScreenPreview() {
+    PetPassTheme {
+        PetPassHomeScreen(
+            pets = listOf(
+                PetHomeUiModel(
+                    rgData = PetRgUiModel(
+                        id = "1",
+                        name = "Rex",
+                        species = "Cão",
+                        breed = "Golden Retriever",
+                        birthDate = "10/05/2020",
+                        gender = "Macho",
+                        rga = "123.456-7",
+                        microchip = "985141002345678",
+                        ownerName = "Carlos Silva",
+                        emergencyPhone = "(11) 99999-8888",
+                        photoUrl = null,
+                        qrCodeUrl = null
+                    ),
+                    currentWeightKg = 28.5,
+                    lastVetVisit = "15/10/2023",
+                    medicalAlert = "Alérgico a Dipirona",
+                    upcomingReminders = listOf(
+                        HealthReminderUiModel(
+                            id = "r1",
+                            title = "Vacina V10",
+                            dueDate = "20/11/2023",
+                            category = "Vacina",
+                            isOverdue = false
+                        ),
+                        HealthReminderUiModel(
+                            id = "r2",
+                            title = "Vermífugo",
+                            dueDate = "01/12/2023",
+                            category = "Vermífugo",
+                            isOverdue = false
+                        )
+                    )
+                )
+            ),
+            selectedPetIndex = 0,
+            onSelectPet = {},
+            onAddPetClick = {},
+            onPetDetailsClick = {},
+            onShareRgClick = {},
+            onEditPetClick = {},
+            onNavigateToVaccines = {},
+            onNavigateToWeight = {},
+            onNavigateToExams = {},
+            onCompleteReminder = {}
+        )
     }
 }
