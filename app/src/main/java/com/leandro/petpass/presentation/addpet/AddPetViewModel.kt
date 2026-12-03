@@ -32,6 +32,8 @@ class AddPetViewModel(
                 microchip = initialPet.microchip,
                 ownerName = initialPet.ownerName,
                 emergencyPhone = initialPet.emergencyPhone,
+                bloodType = initialPet.bloodType,
+                medicalNotes = initialPet.medicalNotes,
                 photoUri = initialPet.photoPath
             )
         } else {
@@ -59,6 +61,8 @@ class AddPetViewModel(
             is AddPetEvent.OwnerNameChanged -> updateState { copy(ownerName = event.value) }
             is AddPetEvent.EmergencyPhoneChanged ->
                 updateState { copy(emergencyPhone = event.value) }
+            is AddPetEvent.BloodTypeChanged -> updateState { copy(bloodType = event.value) }
+            is AddPetEvent.MedicalNotesChanged -> updateState { copy(medicalNotes = event.value) }
             is AddPetEvent.PhotoSelected -> updateState { copy(photoUri = event.uri) }
             AddPetEvent.Save -> savePet()
         }
@@ -86,6 +90,8 @@ class AddPetViewModel(
                 microchip = state.microchip.trim(),
                 ownerName = state.ownerName.trim(),
                 emergencyPhone = state.emergencyPhone.trim(),
+                bloodType = state.bloodType.trim(),
+                medicalNotes = state.medicalNotes.trim(),
                 photoPath = existingPhotoPath
             )
             try {

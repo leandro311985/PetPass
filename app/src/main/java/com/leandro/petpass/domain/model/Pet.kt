@@ -11,5 +11,7 @@ data class Pet(
     val microchip: String,
     val ownerName: String,
     val emergencyPhone: String,
-    val photoPath: String?
+    val photoPath: String?,
+    val bloodType: String = "",
+    val medicalNotes: String = ""
 )

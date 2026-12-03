@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -35,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -75,6 +77,7 @@ fun PetPassHomeScreen(
     onNavigateToWeight: (String) -> Unit,
     onNavigateToExams: (String) -> Unit,
     onNavigateToJournal: (String) -> Unit = {},
+    onBackupClick: () -> Unit = {},
     onCompleteReminder: (String) -> Unit
 ) {
     val currentPet = pets.getOrNull(selectedPetIndex)
@@ -182,12 +185,19 @@ fun PetPassHomeScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onBackupClick) {
+                        Icon(
+                            imageVector = Icons.Default.Storage,
+                            contentDescription = "Backup & Restauração",
+                            tint = Color.White
+                        )
+                    }
                     IconButton(onClick = { /* Notificações */ }) {
                         Icon(
                             imageVector = Icons.Outlined.Notifications,
                             contentDescription = "Notificações",
                             tint = Color.White
-                            )
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -199,24 +209,44 @@ fun PetPassHomeScreen(
         },
         bottomBar = {
             if (currentPet != null) {
-                NavigationBar {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = Color.White
+                ) {
+                    val navColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = Color.White,
+                        indicatorColor = Color.White,
+                        unselectedIconColor = Color.White.copy(alpha = 0.7f),
+                        unselectedTextColor = Color.White.copy(alpha = 0.7f)
+                    )
+
                     NavigationBarItem(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
                         icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                        label = { Text("Início") }
+                        label = { Text("Início") },
+                        colors = navColors
                     )
                     NavigationBarItem(
                         selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
+                        onClick = {
+                            selectedTab = 1
+                            onNavigateToVaccines(currentPet.rgData.id)
+                        },
                         icon = { Icon(Icons.Default.MedicalServices, contentDescription = null) },
-                        label = { Text("Saúde") }
+                        label = { Text("Saúde") },
+                        colors = navColors
                     )
                     NavigationBarItem(
                         selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
+                        onClick = {
+                            selectedTab = 2
+                            onNavigateToJournal(currentPet.rgData.id)
+                        },
                         icon = { Icon(Icons.Default.AutoStories, contentDescription = null) },
-                        label = { Text("Momentos") }
+                        label = { Text("Momentos") },
+                        colors = navColors
                     )
                 }
             }

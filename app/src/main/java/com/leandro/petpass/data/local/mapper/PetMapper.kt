@@ -14,7 +14,9 @@ fun PetEntity.toDomain(): Pet = Pet(
     microchip = microchip,
     ownerName = ownerName,
     emergencyPhone = emergencyPhone,
-    photoPath = photoPath
+    photoPath = photoPath,
+    bloodType = bloodType,
+    medicalNotes = medicalNotes
 )
 
 fun Pet.toEntity(createdAt: Long): PetEntity = PetEntity(
@@ -29,5 +31,7 @@ fun Pet.toEntity(createdAt: Long): PetEntity = PetEntity(
     ownerName = ownerName,
     emergencyPhone = emergencyPhone,
     photoPath = photoPath,
+    bloodType = bloodType,
+    medicalNotes = medicalNotes,
     createdAt = createdAt
 )

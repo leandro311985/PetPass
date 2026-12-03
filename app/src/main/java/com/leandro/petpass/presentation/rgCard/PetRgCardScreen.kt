@@ -13,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.leandro.petpass.presentation.emergency.EmergencyDialog
 import com.leandro.petpass.util.CardShareUtils
 import com.leandro.petpass.util.rememberQrCodeBitmap
 import kotlinx.coroutines.launch
@@ -153,6 +155,7 @@ fun PetRgInteractiveCard(
     modifier: Modifier = Modifier
 ) {
     var isFlipped by remember { mutableStateOf(false) }
+    var showEmergencyDialog by remember { mutableStateOf(false) }
     var touchOffset by remember { mutableStateOf(Offset.Zero) }
     var isPressed by remember { mutableStateOf(false) }
     var cardSize by remember { mutableStateOf(IntSize.Zero) }
@@ -234,7 +237,10 @@ fun PetRgInteractiveCard(
                         .fillMaxSize()
                         .graphicsLayer { rotationY = 180f }
                 ) {
-                    PetRgBack(pet = pet)
+                    PetRgBack(
+                        pet = pet,
+                        onQrCodeClick = { showEmergencyDialog = true }
+                    )
                 }
             }
 
@@ -244,6 +250,13 @@ fun PetRgInteractiveCard(
                 rotationY = flipRotation
             )
         }
+    }
+
+    if (showEmergencyDialog) {
+        EmergencyDialog(
+            pet = pet,
+            onDismissRequest = { showEmergencyDialog = false }
+        )
     }
 }
 
@@ -475,7 +488,10 @@ private fun PhotoPlaceholderIcon() {
 }
 
 @Composable
-private fun PetRgBack(pet: PetRgUiModel) {
+private fun PetRgBack(
+    pet: PetRgUiModel,
+    onQrCodeClick: () -> Unit = {}
+) {
     val bgGradient = Brush.linearGradient(
         colors = listOf(Color(0xFFB2DFDB), Color(0xFFE0F2F1))
     )
@@ -534,6 +550,7 @@ private fun PetRgBack(pet: PetRgUiModel) {
                     .size(96.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White)
+                    .clickable { onQrCodeClick() }
                     .padding(8.dp),
                 contentAlignment = Alignment.Center
             ) {

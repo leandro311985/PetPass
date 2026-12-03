@@ -25,11 +25,13 @@ fun Pet.toHomeUiModel(
         microchip = microchip,
         ownerName = ownerName,
         emergencyPhone = emergencyPhone,
+        bloodType = bloodType,
+        medicalNotes = medicalNotes,
         photoUrl = photoPath?.let { Uri.fromFile(File(it)).toString() },
         qrCodeUrl = "https://petpass.app/pet/$id"
     ),
     currentWeightKg = currentWeightKg,
     lastVetVisit = lastVetVisit,
-    medicalAlert = null,
+    medicalAlert = medicalNotes.ifBlank { null },
     upcomingReminders = buildUpcomingReminders(id, vaccines, exams)
 )

@@ -38,7 +38,8 @@ class PetPassContainer(context: Context) {
         PetPassDatabase.MIGRATION_4_5,
         PetPassDatabase.MIGRATION_5_6,
         PetPassDatabase.MIGRATION_6_7,
-        PetPassDatabase.MIGRATION_7_8
+        PetPassDatabase.MIGRATION_7_8,
+        PetPassDatabase.MIGRATION_8_9
     ).build()
 
     private val petRepository = PetRepositoryImpl(
@@ -69,6 +70,8 @@ class PetPassContainer(context: Context) {
     val observeJournalEntriesUseCase = ObserveJournalEntriesUseCase(journalRepository)
     val saveJournalEntryUseCase = SaveJournalEntryUseCase(journalRepository)
     val deleteJournalEntryUseCase = DeleteJournalEntryUseCase(journalRepository)
+
+    val backupManager = com.leandro.petpass.util.BackupManager(context, database)
 
     suspend fun vaccineRepositoryClearNextDueDate(vaccineId: String) {
         vaccineRepository.clearNextDueDate(vaccineId)

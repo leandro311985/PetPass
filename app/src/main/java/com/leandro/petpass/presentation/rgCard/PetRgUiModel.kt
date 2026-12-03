@@ -11,6 +11,8 @@ data class PetRgUiModel(
     val microchip: String,
     val ownerName: String,
     val emergencyPhone: String,
+    val bloodType: String = "",
+    val medicalNotes: String = "",
     val photoUrl: String? = null,
     val qrCodeUrl: String? = null
 )

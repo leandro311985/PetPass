@@ -17,7 +17,7 @@ import com.leandro.petpass.data.local.entity.JournalEntity
 
 @Database(
     entities = [PetEntity::class, VaccineEntity::class, WeightEntity::class, ExamEntity::class, JournalEntity::class],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class PetPassDatabase : RoomDatabase() {
@@ -130,6 +130,13 @@ abstract class PetPassDatabase : RoomDatabase() {
                     """.trimIndent()
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_journal_entries_petId ON journal_entries(petId)")
+            }
+        }
+
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pets ADD COLUMN bloodType TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE pets ADD COLUMN medicalNotes TEXT NOT NULL DEFAULT ''")
             }
         }
     }
