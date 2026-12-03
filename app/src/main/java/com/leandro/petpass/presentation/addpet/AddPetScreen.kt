@@ -213,7 +213,7 @@ fun AddPetScreen(
             )
 
             Text(
-                text = "Dados do tutor",
+                text = "Dados do tutor & Saúde",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -231,6 +231,21 @@ fun AddPetScreen(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = state.bloodType,
+                onValueChange = { onEvent(AddPetEvent.BloodTypeChanged(it)) },
+                label = { Text("Tipo Sanguíneo (opcional - Ex: DEA 1.1+, A)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = state.medicalNotes,
+                onValueChange = { onEvent(AddPetEvent.MedicalNotesChanged(it)) },
+                label = { Text("Alergias / Cuidados Médicos Especiais (opcional)") },
+                placeholder = { Text("Ex: Alérgico a Dipirona, Diabético...") },
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 3
             )
 
             state.errorMessage?.let { message ->

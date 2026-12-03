@@ -11,6 +11,8 @@ data class AddPetUiState(
     val microchip: String = "",
     val ownerName: String = "",
     val emergencyPhone: String = "",
+    val bloodType: String = "",
+    val medicalNotes: String = "",
     val photoUri: String? = null,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,

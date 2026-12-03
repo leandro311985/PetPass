@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.MedicalServices
@@ -52,9 +53,11 @@ fun PetSelectorRow(
     pets: List<PetRgUiModel>,
     selectedIndex: Int,
     onSelectPet: (Int) -> Unit,
-    onAddPetClick: () -> Unit
+    onAddPetClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     LazyRow(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -179,8 +182,59 @@ fun HealthSummarySection(
     }
 }
 
+@Composable
+fun PetJournalShortcut(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        color = Color(0xFFF3E5F5),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.75f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AutoStories,
+                    contentDescription = null,
+                    tint = Color(0xFF7B1FA2),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Diário do Pet",
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF4A148C)
+                )
+                Text(
+                    text = "Fotos e lembranças especiais",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF6A4C75)
+                )
+            }
+            Text(
+                text = "Abrir",
+                color = Color(0xFF7B1FA2),
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
 private fun formatWeight(weightKg: Double): String =
-    java.text.DecimalFormat("0.##", java.text.DecimalFormatSymbols(java.util.Locale("pt", "BR")))
+    java.text.DecimalFormat(
+        "0.##",
+        java.text.DecimalFormatSymbols(java.util.Locale.forLanguageTag("pt-BR"))
+    )
         .format(weightKg)
 
 @Composable

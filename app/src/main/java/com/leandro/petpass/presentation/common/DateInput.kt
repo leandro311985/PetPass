@@ -4,6 +4,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 fun String.toDateDisplayFormat(): String {
     val digits = filter(Char::isDigit).take(8)
@@ -14,6 +17,18 @@ fun String.toDateDisplayFormat(): String {
         if (digits.length >= 4) append('/')
         if (digits.length > 4) append(digits.substring(4))
     }
+}
+
+fun String.isValidDateDigits(): Boolean {
+    if (length != 8 || any { !it.isDigit() }) return false
+
+    val formatted = toDateDisplayFormat()
+    val formatter = SimpleDateFormat("dd/MM/yyyy", Locale.forLanguageTag("pt-BR")).apply {
+        isLenient = false
+    }
+    val position = ParsePosition(0)
+    val parsed = formatter.parse(formatted, position) ?: return false
+    return position.index == formatted.length && formatter.format(parsed) == formatted
 }
 
 object DateVisualTransformation : VisualTransformation {

@@ -16,5 +16,7 @@ data class PetEntity(
     val ownerName: String,
     val emergencyPhone: String,
     val photoPath: String?,
+    val bloodType: String = "",
+    val medicalNotes: String = "",
     val createdAt: Long
 )

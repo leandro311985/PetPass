@@ -1,20 +1,24 @@
 package com.leandro.petpass.navigation
 
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -24,6 +28,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.leandro.petpass.PetPassContainer
+import com.leandro.petpass.notifications.CareNotificationPermissionPrompt
+import com.leandro.petpass.notifications.CareReminderScheduler
 import com.leandro.petpass.domain.model.Pet
 import com.leandro.petpass.presentation.addpet.AddPetScreen
 import com.leandro.petpass.presentation.addpet.AddPetViewModel
@@ -32,11 +38,17 @@ import com.leandro.petpass.presentation.exams.ExamsScreen
 import com.leandro.petpass.presentation.home.toHomeUiModel
 import com.leandro.petpass.presentation.home.PetPassHomeScreen
 import com.leandro.petpass.presentation.petdetails.PetDetailsScreen
+import com.leandro.petpass.presentation.journal.JournalScreen
+import com.leandro.petpass.presentation.journal.JournalViewModel
+import com.leandro.petpass.presentation.settings.BackupSettingsDialog
 import com.leandro.petpass.presentation.vaccines.VaccineViewModel
 import com.leandro.petpass.presentation.vaccines.VaccinesScreen
 import com.leandro.petpass.presentation.weight.WeightScreen
 import com.leandro.petpass.presentation.weight.WeightViewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun PetPassAppNavHost(
@@ -44,6 +56,7 @@ fun PetPassAppNavHost(
     isUserLoggedIn: Boolean = true
 ) {
     val navController = rememberNavController()
+    val context = LocalContext.current
     val pets by remember(container) {
         container.observePetsUseCase()
     }.collectAsState(initial = null as List<Pet>?)
@@ -64,6 +77,23 @@ fun PetPassAppNavHost(
         container.observeAllExamsUseCase()
     }.collectAsState(initial = emptyList())
 
+    LaunchedEffect(pets, vaccines, exams) {
+        val currentPets = pets ?: return@LaunchedEffect
+        try {
+            withContext(Dispatchers.IO) {
+                CareReminderScheduler(context).synchronize(
+                    petNames = currentPets.associate { it.id to it.name },
+                    vaccines = vaccines,
+                    exams = exams
+                )
+            }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            Log.e("PetPassNotifications", "Failed to schedule care reminders", exception)
+        }
+    }
+
     val startRoute = if (isUserLoggedIn) "home" else "login"
 
     NavHost(
@@ -75,6 +105,15 @@ fun PetPassAppNavHost(
         // Rota 2: Tela Home com indicador de carregamento inicial para evitar flash de "vazio"
         composable("home") {
             val currentPets = pets
+            var showBackupDialog by remember { mutableStateOf(false) }
+
+            if (showBackupDialog) {
+                BackupSettingsDialog(
+                    backupManager = container.backupManager,
+                    onDismissRequest = { showBackupDialog = false }
+                )
+            }
+
             if (currentPets == null) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -85,6 +124,10 @@ fun PetPassAppNavHost(
             } else {
                 var selectedPetIndex by remember { mutableIntStateOf(0) }
                 val scope = rememberCoroutineScope()
+                CareNotificationPermissionPrompt(
+                    hasReminders = vaccines.any { !it.nextDueDate.isNullOrBlank() } ||
+                        exams.any { !it.reminderDismissed && !it.nextDueDate.isNullOrBlank() }
+                )
                 val homePets = remember(currentPets, latestWeights, latestExamDates, vaccines, exams) {
                     currentPets.map { pet ->
                         pet.toHomeUiModel(
@@ -117,6 +160,10 @@ fun PetPassAppNavHost(
                     onNavigateToExams = { petId ->
                         navController.navigate("exams/$petId")
                     },
+                    onNavigateToJournal = { petId ->
+                        navController.navigate("journal/$petId")
+                    },
+                    onBackupClick = { showBackupDialog = true },
                     onCompleteReminder = { reminderId ->
                         scope.launch {
                             when {
@@ -267,6 +314,30 @@ fun PetPassAppNavHost(
                 petName = petName,
                 state = state,
                 onEvent = examViewModel::onEvent,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable("journal/{petId}") { backStackEntry ->
+            val petId = backStackEntry.arguments?.getString("petId") ?: ""
+            val journalViewModel: JournalViewModel = viewModel(
+                key = "journal-$petId",
+                factory = remember(container, petId) {
+                    JournalViewModel.Factory(
+                        petId = petId,
+                        observeJournalEntries = container.observeJournalEntriesUseCase,
+                        saveJournalEntry = container.saveJournalEntryUseCase,
+                        deleteJournalEntry = container.deleteJournalEntryUseCase
+                    )
+                }
+            )
+            val state by journalViewModel.uiState.collectAsState()
+            val petName = pets?.firstOrNull { it.id == petId }?.name ?: "Pet"
+
+            JournalScreen(
+                petName = petName,
+                state = state,
+                onEvent = journalViewModel::onEvent,
                 onBack = { navController.popBackStack() }
             )
         }

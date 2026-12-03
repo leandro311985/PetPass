@@ -10,6 +10,8 @@ sealed interface AddPetEvent {
     data class MicrochipChanged(val value: String) : AddPetEvent
     data class OwnerNameChanged(val value: String) : AddPetEvent
     data class EmergencyPhoneChanged(val value: String) : AddPetEvent
+    data class BloodTypeChanged(val value: String) : AddPetEvent
+    data class MedicalNotesChanged(val value: String) : AddPetEvent
     data class PhotoSelected(val uri: String?) : AddPetEvent
     data object Save : AddPetEvent
 }
