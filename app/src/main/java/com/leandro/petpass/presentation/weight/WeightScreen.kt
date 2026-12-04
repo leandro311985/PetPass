@@ -41,6 +41,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.sp
 import com.leandro.petpass.domain.model.WeightRecord
 import com.leandro.petpass.presentation.common.DateVisualTransformation
 import java.text.DecimalFormat
@@ -225,6 +235,12 @@ fun WeightScreen(
                 }
             }
 
+            if (state.records.isNotEmpty()) {
+                item {
+                    WeightChartCard(records = state.records)
+                }
+            }
+
             item {
                 Text(
                     text = "Histórico (${state.records.size})",
@@ -278,6 +294,167 @@ fun WeightScreen(
 }
 
 @Composable
+private fun WeightChartCard(records: List<WeightRecord>) {
+    if (records.isEmpty()) return
+
+    val sortedRecords = remember(records) {
+        records.reversed()
+    }
+
+    val latestWeight = sortedRecords.last().weightKg
+    val firstWeight = sortedRecords.first().weightKg
+    val weightDiff = latestWeight - firstWeight
+
+    val ptBrLocale = Locale.forLanguageTag("pt-BR")
+    val diffText = when {
+        weightDiff > 0 -> "+${DecimalFormat("0.#", DecimalFormatSymbols(ptBrLocale)).format(weightDiff)} kg"
+        weightDiff < 0 -> "${DecimalFormat("0.#", DecimalFormatSymbols(ptBrLocale)).format(weightDiff)} kg"
+        else -> "Estável"
+    }
+
+    val diffColor = when {
+        weightDiff > 0 -> Color(0xFF2E7D32)
+        weightDiff < 0 -> Color(0xFFC62828)
+        else -> PetPassGreen
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = PetPassMint)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Evolução do Peso",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = PetPassGreenDark
+                    )
+                    Text(
+                        text = "${sortedRecords.size} pesagens registradas",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Surface(
+                    color = diffColor.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = diffText,
+                        color = diffColor,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .padding(top = 8.dp, bottom = 4.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val width = size.width
+                    val height = size.height
+                    val paddingX = 32.dp.toPx()
+                    val paddingY = 24.dp.toPx()
+
+                    val chartWidth = width - (paddingX * 2)
+                    val chartHeight = height - (paddingY * 2)
+
+                    val weights = sortedRecords.map { it.weightKg }
+                    val minW = (weights.minOrNull() ?: 0.0) * 0.95
+                    val maxW = (weights.maxOrNull() ?: 1.0) * 1.05
+                    val rangeW = if (maxW > minW) maxW - minW else 1.0
+
+                    val points = sortedRecords.mapIndexed { index, record ->
+                        val x = if (sortedRecords.size > 1) {
+                            paddingX + (index.toFloat() / (sortedRecords.size - 1)) * chartWidth
+                        } else {
+                            width / 2f
+                        }
+                        val y = paddingY + chartHeight - (((record.weightKg - minW) / rangeW).toFloat() * chartHeight)
+                        Offset(x, y)
+                    }
+
+                    val midY = paddingY + chartHeight / 2f
+                    drawLine(
+                        color = PetPassGreen.copy(alpha = 0.2f),
+                        start = Offset(paddingX, midY),
+                        end = Offset(width - paddingX, midY),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                    )
+
+                    if (points.size > 1) {
+                        val strokePath = Path().apply {
+                            moveTo(points.first().x, points.first().y)
+                            for (i in 0 until points.size - 1) {
+                                val p1 = points[i]
+                                val p2 = points[i + 1]
+                                val controlPoint1 = Offset(p1.x + (p2.x - p1.x) / 2f, p1.y)
+                                val controlPoint2 = Offset(p1.x + (p2.x - p1.x) / 2f, p2.y)
+                                cubicTo(controlPoint1.x, controlPoint1.y, controlPoint2.x, controlPoint2.y, p2.x, p2.y)
+                            }
+                        }
+
+                        val fillPath = Path().apply {
+                            addPath(strokePath)
+                            lineTo(points.last().x, height - paddingY)
+                            lineTo(points.first().x, height - paddingY)
+                            close()
+                        }
+
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(PetPassGreen.copy(alpha = 0.35f), Color.Transparent),
+                                startY = paddingY,
+                                endY = height - paddingY
+                            )
+                        )
+
+                        drawPath(
+                            path = strokePath,
+                            color = PetPassGreen,
+                            style = Stroke(width = 3.dp.toPx())
+                        )
+                    }
+
+                    points.forEachIndexed { _, point ->
+                        drawCircle(
+                            color = PetPassGreen,
+                            radius = 6.dp.toPx(),
+                            center = point
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 3.dp.toPx(),
+                            center = point
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun petPassTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = PetPassGreen,
     focusedLabelColor = PetPassGreen,
@@ -304,7 +481,7 @@ private fun WeightHistoryCard(record: WeightRecord) {
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = "${DecimalFormat("0.##", DecimalFormatSymbols(Locale("pt", "BR")).apply {
+                    text = "${DecimalFormat("0.##", DecimalFormatSymbols(Locale.forLanguageTag("pt-BR")).apply {
                         decimalSeparator = ','
                     }).format(record.weightKg)} kg",
                     style = MaterialTheme.typography.titleMedium,
@@ -332,5 +509,24 @@ private fun WeightHistoryCard(record: WeightRecord) {
                 )
             }
         }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+fun WeightScreenPreview() {
+    com.leandro.petpass.ui.theme.PetPassTheme {
+        WeightScreen(
+            petName = "Rex",
+            state = WeightUiState(
+                records = listOf(
+                    WeightRecord("3", "1", 28.5, "15/10/2023", "Dra. Ana", null),
+                    WeightRecord("2", "1", 27.8, "10/05/2023", "Dr. Carlos", null),
+                    WeightRecord("1", "1", 26.2, "01/01/2023", "Clínica Vet", null)
+                )
+            ),
+            onEvent = {},
+            onBack = {}
+        )
     }
 }

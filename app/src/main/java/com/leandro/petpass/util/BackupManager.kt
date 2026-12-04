@@ -173,10 +173,12 @@ class BackupManager(
                     if (entry.name == "backup_data.json") {
                         jsonContent = zipIn.bufferedReader().readText()
                     } else if (entry.name.startsWith("photos/") && !entry.isDirectory) {
-                        val fileName = entry.name.removePrefix("photos/")
-                        val destFile = File(imageDir, fileName)
-                        FileOutputStream(destFile).use { out ->
-                            zipIn.copyTo(out)
+                        val fileName = File(entry.name.removePrefix("photos/")).name
+                        if (fileName.isNotBlank()) {
+                            val destFile = File(imageDir, fileName)
+                            FileOutputStream(destFile).use { out ->
+                                zipIn.copyTo(out)
+                            }
                         }
                     }
                     zipIn.closeEntry()
@@ -184,11 +186,8 @@ class BackupManager(
                 }
             }
 
-            if (jsonContent == null) {
-                throw IllegalArgumentException("Arquivo de backup inválido (JSON não encontrado).")
-            }
-
-            val rootJson = JSONObject(jsonContent!!)
+            val validJson = jsonContent ?: throw IllegalArgumentException("Arquivo de backup inválido (JSON não encontrado).")
+            val rootJson = JSONObject(validJson)
 
             val petsArray = rootJson.optJSONArray("pets") ?: JSONArray()
             for (i in 0 until petsArray.length()) {

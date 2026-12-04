@@ -128,7 +128,22 @@ fun PetPassHomeScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("📑 Compartilhar PDF Oficial (Frente e Verso)")
+                        Text("📑 Compartilhar PDF do RG (Frente e Verso)")
+                    }
+
+                    Button(
+                        onClick = {
+                            showShareDialog = false
+                            scope.launch {
+                                CardExportUtils.shareMedicalReportPdf(context, pet)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("🏥 Prontuário Veterinário Completo (PDF)")
                     }
                 }
             },
@@ -435,7 +450,7 @@ fun PetPassHomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "PetPass • v1.0.3",
+                                text = "PetPass • v1.0.6",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                             )

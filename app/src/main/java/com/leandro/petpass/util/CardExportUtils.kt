@@ -251,4 +251,187 @@ object CardExportUtils {
             }
         }
     }
+
+    suspend fun shareMedicalReportPdf(
+        context: Context,
+        pet: PetRgUiModel,
+        vaccines: List<com.leandro.petpass.domain.model.Vaccine> = emptyList(),
+        weights: List<com.leandro.petpass.domain.model.WeightRecord> = emptyList(),
+        exams: List<com.leandro.petpass.domain.model.ExamRecord> = emptyList(),
+        journalEntries: List<com.leandro.petpass.domain.model.JournalEntry> = emptyList()
+    ) {
+        withContext(Dispatchers.IO) {
+            try {
+                val pdfDocument = PdfDocument()
+                val pageWidth = 1200
+                val pageHeight = 1750
+
+                val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create()
+                val page = pdfDocument.startPage(pageInfo)
+                val canvas = page.canvas
+
+                val paint = Paint().apply { isAntiAlias = true }
+
+                // Background
+                paint.color = Color.WHITE
+                canvas.drawRect(0f, 0f, pageWidth.toFloat(), pageHeight.toFloat(), paint)
+
+                // Header Banner
+                paint.color = Color.parseColor("#004D40")
+                canvas.drawRect(0f, 0f, pageWidth.toFloat(), 140f, paint)
+
+                paint.color = Color.WHITE
+                paint.textSize = 38f
+                paint.isFakeBoldText = true
+                canvas.drawText("PRONTUÁRIO VETERINÁRIO & HISTÓRICO DE SAÚDE", 50f, 85f, paint)
+
+                paint.textSize = 22f
+                paint.isFakeBoldText = false
+                val nowStr = java.text.SimpleDateFormat("dd/MM/yyyy - HH:mm", java.util.Locale.forLanguageTag("pt-BR")).format(java.util.Date())
+                canvas.drawText("PETPASS • Emissão: $nowStr", 50f, 120f, paint)
+
+                var y = 180f
+
+                // Pet Profile Box
+                paint.color = Color.parseColor("#E0F2F1")
+                canvas.drawRoundRect(50f, y, pageWidth - 50f, y + 260f, 20f, 20f, paint)
+
+                paint.color = Color.parseColor("#004D40")
+                paint.textSize = 28f
+                paint.isFakeBoldText = true
+                canvas.drawText("PET: ${pet.name.uppercase()} (${pet.species} • ${pet.breed})", 80f, y + 50f, paint)
+
+                paint.textSize = 22f
+                paint.isFakeBoldText = false
+                paint.color = Color.parseColor("#00695C")
+
+                val ageStr = com.leandro.petpass.util.PetAgeUtils.calculateAgeAndLifeStage(pet.birthDate).first
+                canvas.drawText("Nascimento / Idade: ${pet.birthDate} ($ageStr)", 80f, y + 90f, paint)
+                canvas.drawText("Sexo: ${pet.gender}   |   RGA: ${pet.rga.ifBlank { "N/A" }}   |   Microchip: ${pet.microchip.ifBlank { "N/A" }}", 80f, y + 125f, paint)
+                canvas.drawText("Tutor: ${pet.ownerName}   |   Contato Emergência: ${pet.emergencyPhone}", 80f, y + 160f, paint)
+
+                // Emergency Box
+                paint.color = Color.parseColor("#FFEBEE")
+                canvas.drawRoundRect(80f, y + 180f, pageWidth - 80f, y + 245f, 12f, 12f, paint)
+
+                paint.color = Color.parseColor("#C62828")
+                paint.textSize = 20f
+                paint.isFakeBoldText = true
+                val bloodStr = if (pet.bloodType.isNotBlank()) "Tipo Sanguíneo: ${pet.bloodType}" else "Tipo Sanguíneo: Não informado"
+                val notesStr = if (pet.medicalNotes.isNotBlank()) " | Alergias: ${pet.medicalNotes}" else ""
+                canvas.drawText("🚨 EMERGÊNCIA: $bloodStr$notesStr", 100f, y + 220f, paint)
+
+                y += 290f
+
+                fun drawSectionHeader(title: String) {
+                    paint.color = Color.parseColor("#00695C")
+                    paint.textSize = 26f
+                    paint.isFakeBoldText = true
+                    canvas.drawText(title, 50f, y, paint)
+
+                    paint.strokeWidth = 3f
+                    canvas.drawLine(50f, y + 10f, pageWidth - 50f, y + 10f, paint)
+                    paint.style = Paint.Style.FILL
+                    y += 45f
+                }
+
+                if (vaccines.isNotEmpty()) {
+                    drawSectionHeader("💉 CARTEIRA DE VACINAS (${vaccines.size})")
+
+                    paint.textSize = 20f
+                    paint.isFakeBoldText = false
+                    paint.color = Color.BLACK
+
+                    vaccines.take(8).forEach { v ->
+                        val nextStr = v.nextDueDate?.let { " (Próxima: $it)" } ?: ""
+                        canvas.drawText("• ${v.name} - Aplicada em: ${v.administeredAt}$nextStr", 70f, y, paint)
+                        y += 32f
+                    }
+                    y += 20f
+                }
+
+                if (weights.isNotEmpty()) {
+                    drawSectionHeader("📈 HISTÓRICO DE PESO (${weights.size})")
+
+                    paint.textSize = 20f
+                    paint.isFakeBoldText = false
+                    paint.color = Color.BLACK
+
+                    weights.take(6).forEach { w ->
+                        val vetStr = w.veterinarian?.let { " - $it" } ?: ""
+                        canvas.drawText("• ${w.weightKg} kg em ${w.measuredAt}$vetStr", 70f, y, paint)
+                        y += 32f
+                    }
+                    y += 20f
+                }
+
+                if (exams.isNotEmpty()) {
+                    drawSectionHeader("🩺 EXAMES & CONSULTAS (${exams.size})")
+
+                    paint.textSize = 20f
+                    paint.isFakeBoldText = false
+                    paint.color = Color.BLACK
+
+                    exams.take(6).forEach { e ->
+                        val resStr = e.result?.let { " (Resultado: $it)" } ?: ""
+                        canvas.drawText("• ${e.name} - Realizado em: ${e.performedAt}$resStr", 70f, y, paint)
+                        y += 32f
+                    }
+                    y += 20f
+                }
+
+                if (journalEntries.isNotEmpty()) {
+                    drawSectionHeader("📖 DIÁRIO & MOMENTOS (${journalEntries.size})")
+
+                    paint.textSize = 20f
+                    paint.isFakeBoldText = false
+                    paint.color = Color.BLACK
+
+                    journalEntries.take(6).forEach { j ->
+                        canvas.drawText("• ${j.date} [${j.category.label}] ${j.title}", 70f, y, paint)
+                        y += 32f
+                    }
+                }
+
+                paint.color = Color.GRAY
+                paint.textSize = 18f
+                canvas.drawText("Documento de Prontuário gerado pelo aplicativo PetPass • Validade informativa", 50f, pageHeight - 50f, paint)
+
+                pdfDocument.finishPage(page)
+
+                val cachePath = File(context.cacheDir, "pdf")
+                cachePath.mkdirs()
+                val file = File(cachePath, "Prontuario_Pet_${pet.name}_${System.currentTimeMillis()}.pdf")
+                FileOutputStream(file).use { outputStream ->
+                    pdfDocument.writeTo(outputStream)
+                }
+                pdfDocument.close()
+
+                val contentUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, contentUri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    clipData = ClipData.newUri(context.contentResolver, "PDF", contentUri)
+                }
+                val chooser = Intent.createChooser(intent, "Compartilhar Prontuário Veterinário PDF").apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                withContext(Dispatchers.Main) {
+                    try {
+                        context.startActivity(chooser)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                        Toast.makeText(context, "Erro ao abrir compartilhamento do prontuário: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "Erro ao gerar prontuário PDF: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 }

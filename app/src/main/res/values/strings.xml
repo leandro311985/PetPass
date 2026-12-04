@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">PetPass</string>
+    <string name="widget_description">Acompanhe a saúde e os lembretes do seu pet na tela inicial.</string>
 </resources>

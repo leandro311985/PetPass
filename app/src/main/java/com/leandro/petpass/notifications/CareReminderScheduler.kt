@@ -12,6 +12,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 
 internal data class CareNotificationTimes(
     val dayBefore: Long?,
@@ -21,7 +22,7 @@ internal data class CareNotificationTimes(
 class CareReminderScheduler(context: Context) {
     private val workManager = WorkManager.getInstance(context.applicationContext)
 
-    fun synchronize(
+    suspend fun synchronize(
         petNames: Map<String, String>,
         vaccines: List<Vaccine>,
         exams: List<ExamRecord>
@@ -70,7 +71,7 @@ class CareReminderScheduler(context: Context) {
             )
         }
 
-        val scheduledInfos = workManager.getWorkInfosByTag(CARE_REMINDER_TAG).get()
+        val scheduledInfos = workManager.getWorkInfosByTagFlow(CARE_REMINDER_TAG).first()
         scheduledInfos
             .filter { it.state == androidx.work.WorkInfo.State.ENQUEUED }
             .filter { info -> info.tags.none(activeTags::contains) }
